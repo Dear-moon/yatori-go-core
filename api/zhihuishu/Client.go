@@ -319,6 +319,10 @@ func encryptPayload(value any, key, iv []byte) (string, error) {
 	return base64.StdEncoding.EncodeToString(encrypted), nil
 }
 func (c *Client) aiRequest(ctx context.Context, operation, path string, params any, result any) error {
+	return c.aiRequestAt(ctx, aiBase, operation, path, params, result)
+}
+
+func (c *Client) aiRequestAt(ctx context.Context, base, operation, path string, params any, result any) error {
 	secret, err := encryptPayload(params, c.aiKey, c.iv)
 	if err != nil {
 		return &RequestError{Operation: operation, Kind: err}
@@ -336,7 +340,7 @@ func (c *Client) aiRequest(ctx context.Context, operation, path string, params a
 		Data json.RawMessage
 	}
 	headers := http.Header{"Content-Type": {"application/json;charset=UTF-8"}, "XQJZXHIZ": {header}}
-	if err := c.request(ctx, operation, http.MethodPost, aiBase+path, body, headers, &response); err != nil {
+	if err := c.request(ctx, operation, http.MethodPost, base+path, body, headers, &response); err != nil {
 		return err
 	}
 	if response.Code == nil {

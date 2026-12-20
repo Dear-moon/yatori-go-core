@@ -71,7 +71,8 @@ const (
 	defaultTimeout   = 30 * time.Second
 	maxResponseBytes = 1 << 20
 	loginPageURL     = "https://www.icourse163.org/member/login.htm"
-	proofTopURL      = "https://www.icourse163.org/member/login.htm?returnUrl=aHR0cHM6Ly93d3cuaWNvdXJzZTE2My5vcmcvaW5kZXguaHRt#/webLoginIndex"
+	loginTopURL      = "https://www.icourse163.org/member/login.htm#/webLoginIndex"
+	ursFrameURL      = "https://reg.icourse163.org/webzj/v1.0.1/pub/index_dl2_new.html?cd=%2F%2Fcmc.stu.126.net%2Fu%2Fcss%2Fcms%2F&cf=mooc_urs_login_css.css&MGID=login&wdaId=UA1438236666413&pkid=cjJVGQM&product=imooc&cdnhostname=webzj.netstatic.net"
 	authBaseURL      = "https://reg.icourse163.org/dl/zj/yd/"
 )
 
@@ -178,8 +179,13 @@ func (c *MOOCClient) requestWithHeaders(ctx context.Context, operation, method, 
 	req.Header.Set("Accept", "*/*")
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Origin", "https://www.icourse163.org")
-		req.Header.Set("Referer", loginPageURL)
+		if strings.HasPrefix(target, authBaseURL) {
+			req.Header.Set("Origin", "https://reg.icourse163.org")
+			req.Header.Set("Referer", ursFrameURL)
+		} else {
+			req.Header.Set("Origin", "https://www.icourse163.org")
+			req.Header.Set("Referer", loginPageURL)
+		}
 	}
 	for key, values := range headers {
 		req.Header[http.CanonicalHeaderKey(key)] = append([]string(nil), values...)

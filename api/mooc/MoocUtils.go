@@ -54,7 +54,7 @@ func parseRSAPublicKey(pemStr string) (*rsa.PublicKey, error) {
 }
 
 func BuildPowGetPParams(pd, pkid, un, pvSid string, channel int, topURL, rtid string) string {
-	params := map[string]any{"pd": pd, "pkid": pkid, "un": un, "channel": strconv.Itoa(channel), "topURL": topURL, "rtid": rtid}
+	params := map[string]any{"pd": pd, "pkid": pkid, "un": un, "channel": channel, "topURL": topURL, "rtid": rtid}
 	// The first challenge request omits pvSid; later calls echo the server-issued sid.
 	if pvSid != "" {
 		params["pvSid"] = pvSid
@@ -75,7 +75,7 @@ func BuildGTParams(un string, channel int, pd, pkid string, topURL, rtid string)
 }
 
 func BuildLParams(l, d int, un, pw, pd, pkid, tk, domains, puzzle string, spendTime, runTimes int, sid, x string, t, sign, channel int, topURL, rtid string) string {
-	args := marshalParams(map[string]any{"x": x, "t": t, "sign": sign})
+	args := `{"x":` + strconv.Quote(x) + `,"t":` + strconv.Itoa(t) + `,"sign":` + strconv.Itoa(sign) + `}`
 	return marshalParams(map[string]any{"l": l, "d": d, "un": un, "pw": pw, "pd": pd, "pkid": pkid, "tk": tk, "domains": domains,
 		"pVParam": map[string]any{"puzzle": puzzle, "spendTime": spendTime, "runTimes": runTimes, "sid": sid, "args": args},
 		"channel": channel, "topURL": topURL, "rtid": rtid})
@@ -212,8 +212,13 @@ func VdfAsyncContext(ctx context.Context, data Data) (int, int64, int, string, u
 	}
 	startTime := time.Now()
 	count := 0
+	maxIterations := data.Args.T
 	tmp, sq := new(big.Int), new(big.Int)
 	for i := 0; i < data.Args.T || time.Since(startTime).Milliseconds() < data.MinTime; i++ {
+		// Native squaring outruns the page solver; the server rejects elevated proof counts.
+		if maxIterations > 0 && count >= maxIterations {
+			break
+		}
 		if i%256 == 0 {
 			if err := ctx.Err(); err != nil {
 				return 0, 0, 0, "", 0, err
@@ -225,6 +230,18 @@ func VdfAsyncContext(ctx context.Context, data Data) (int, int64, int, string, u
 		count++
 		if time.Since(startTime).Milliseconds() > data.MaxTime {
 			break
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, 0, 0, "", 0, err
+	}
+	if remaining := time.Duration(data.MinTime)*time.Millisecond - time.Since(startTime); remaining > 0 {
+		timer := time.NewTimer(remaining)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return 0, 0, 0, "", 0, ctx.Err()
 		}
 	}
 	if err := ctx.Err(); err != nil {

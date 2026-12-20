@@ -93,7 +93,7 @@ func (c *MOOCClient) initCookies(ctx context.Context) error {
 		return err
 	}
 	body, err := c.post(ctx, "initialize", "ini",
-		BuildDLInitParams("imooc", "cjJVGQM", "www.icourse163.org", 1, loginPageURL, rtid))
+		BuildDLInitParams("imooc", "cjJVGQM", "www.icourse163.org", 1, loginTopURL, rtid))
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,6 @@ func (c *MOOCClient) initCookies(ctx context.Context) error {
 
 func (c *MOOCClient) gt(ctx context.Context) error {
 	c.tk = ""
-	c.proof = proofParameters{}
 	if !c.initialized {
 		return &RequestError{Operation: "gt", Kind: ErrSessionExpired}
 	}
@@ -115,7 +114,7 @@ func (c *MOOCClient) gt(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	body, err := c.post(ctx, "gt", "gt", BuildGTParams(c.account, 1, "imooc", "cjJVGQM", loginPageURL, rtid))
+	body, err := c.post(ctx, "gt", "gt", BuildGTParams(c.account, 1, "imooc", "cjJVGQM", loginTopURL, rtid))
 	if err != nil {
 		return err
 	}
@@ -141,7 +140,7 @@ func (c *MOOCClient) gt(ctx context.Context) error {
 
 func (c *MOOCClient) powGetP(ctx context.Context, proofSessionID string) error {
 	c.proof = proofParameters{}
-	if !c.initialized || c.tk == "" {
+	if !c.initialized {
 		return &RequestError{Operation: "pow", Kind: ErrSessionExpired}
 	}
 	rtid, err := BuildRtId()
@@ -149,7 +148,7 @@ func (c *MOOCClient) powGetP(ctx context.Context, proofSessionID string) error {
 		return err
 	}
 	body, err := c.post(ctx, "pow", "powGetP",
-		BuildPowGetPParams("imooc", "cjJVGQM", c.account, proofSessionID, 1, proofTopURL, rtid))
+		BuildPowGetPParams("imooc", "cjJVGQM", c.account, proofSessionID, 1, loginTopURL, rtid))
 	if err != nil {
 		return err
 	}
@@ -204,7 +203,7 @@ func (c *MOOCClient) submitPassword(ctx context.Context, password string) error 
 		return err
 	}
 	params := BuildLParams(1, 10, c.account, encryptedPassword, "imooc", "cjJVGQM", c.tk,
-		"", c.proof.Args.Puzzle, int(spendTime), runTimes, c.proof.Sid, x, iterations, int(sign), 1, loginPageURL, rtid)
+		"", c.proof.Args.Puzzle, int(spendTime), runTimes, c.proof.Sid, x, iterations, int(sign), 1, loginTopURL, rtid)
 	// The challenge is single-use even when the request outcome is unknown.
 	c.proof = proofParameters{}
 	body, err := c.post(ctx, "login", "pwd/l", params)
@@ -226,11 +225,11 @@ func (c *MOOCClient) LoginWithPassword(ctx context.Context, password string) (*M
 		if err := c.initCookies(ctx); err != nil {
 			return err
 		}
-		if err := c.gt(ctx); err != nil {
-			return err
-		}
 		// The first challenge request carries no pvSid; the response issues it.
 		if err := c.powGetP(ctx, ""); err != nil {
+			return err
+		}
+		if err := c.gt(ctx); err != nil {
 			return err
 		}
 		if err := c.submitPassword(ctx, password); err != nil {
@@ -281,10 +280,10 @@ func (c *MOOCClient) Login(ctx context.Context, password, proofSessionID string)
 		if err := c.initCookies(ctx); err != nil {
 			return err
 		}
-		if err := c.gt(ctx); err != nil {
+		if err := c.powGetP(ctx, proofSessionID); err != nil {
 			return err
 		}
-		if err := c.powGetP(ctx, proofSessionID); err != nil {
+		if err := c.gt(ctx); err != nil {
 			return err
 		}
 		return c.submitLogin(ctx, password)
